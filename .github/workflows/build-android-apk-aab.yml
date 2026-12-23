@@ -1,0 +1,72 @@
+name: Build Android App (APK & AAB)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Capacitor Android platform
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Apply Smart School launcher icons
+        run: |
+          for dir in android-icons/mipmap-*; do
+            name=$(basename "$dir")
+            mkdir -p "android/app/src/main/res/$name"
+            cp "$dir"/*.png "android/app/src/main/res/$name/"
+          done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+
+      - name: Sync web assets to Android project
+        run: npx cap sync android
+
+      - name: Build Installable APK (Debug) & Release AAB
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease
+
+      - name: Prepare Output Artifacts
+        run: |
+          mkdir -p release-files
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-files/Year7_Term1_Math_Android.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release-files/Year7_Term1_Math_PlayStore.aab
+          ls -lh release-files/
+
+      - name: Upload Android APK (Ready to Install on Phones)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Year7-Term1-Math-Android-APK
+          path: release-files/Year7_Term1_Math_Android.apk
+          retention-days: 30
+
+      - name: Upload Android AAB (For Google Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Year7-Term1-Math-Android-AAB
+          path: release-files/Year7_Term1_Math_PlayStore.aab
+          retention-days: 30

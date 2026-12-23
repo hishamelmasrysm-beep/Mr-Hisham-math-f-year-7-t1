@@ -1,0 +1,8 @@
+node_modules/
+android/
+ios/
+dist/
+build/
+*.apk
+*.aab
+.DS_Store
